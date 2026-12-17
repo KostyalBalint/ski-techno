@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Ski speed techno</title>
-<meta name="claude:search" content="A generative techno instrument driven by skiing speed. Press play, then drag a speed slider or run a simulated descent: faster skiing raises the tempo, opens the filter and adds layers such as kick, bass, acid and ride. Orange sky, white slope and an animated skier. Also known as adaptive or procedural ski music.">
+<meta name="claude:search" content="A generative techno instrument driven by skiing speed. Press play, then drag a speed slider or run a simulated descent: faster skiing raises the tempo, opens the filter and adds layers such as kick, bass, acid and ride. The route shapes the melody: place picks the phrase, turns and acceleration bend it, altitude sets the key. Orange sky, white slope and an animated skier. Also known as adaptive or procedural ski music.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--sky:#ff5a1f;--snow:#fff;--ink:#16110e;--blue:#1c34e0;--shade:#e4e8fb}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--snow);color:var(--ink);font:16px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
 button,select{min-height:44px;cursor:pointer}
@@ -55,8 +55,8 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border-radius:50%;bac
 </section>
 
 <style>
-.lay h2,.set h2{font-size:17px;margin:10px 0 8px}
-#layers{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+.lay h2,.set h2{font-size:17px;margin:18px 0 8px}
+#layers{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px}
 #layers button{border:0;background:none;padding:0;font-size:13px;font-weight:600;text-align:center}
 #layers i{display:block;height:76px;border-radius:8px;background:var(--shade);margin-bottom:5px;position:relative;overflow:hidden}
 #layers i b{position:absolute;inset:0;background:var(--blue);opacity:0}
@@ -70,6 +70,15 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border-radius:50%;bac
 .row select{display:block;width:100%;margin-top:4px;border:2px solid var(--ink);border-radius:10px;background:#fff;padding:0 10px;font-size:16px}
 </style>
 <section class="in lay"><h2>Layers join as you speed up</h2><div id="layers"></div><p>Tap a layer to mute it.</p></section>
+<style>
+.mel h2{font-size:17px;margin:18px 0 8px}
+#roll{display:block;width:100%;height:112px;background:var(--ink);border-radius:12px}
+.mel p{font-size:15px;margin:8px 0 0;max-width:62ch}
+#shape{font-weight:650;min-height:3em}
+</style>
+<section class="in mel"><h2>Your route writes the melody</h2><canvas id="roll" role="img" aria-label="The most recent melody notes, higher notes drawn higher"></canvas>
+<p id="shape"></p>
+<p>Each 120 m or so of mountain has its own phrase, so the same piste plays the same tune until you tap New track. Right turns and speeding up push it higher, left turns and braking pull it lower. Every 100 m of altitude changes the key. Your location stays on this phone.</p></section>
 <section class="in set"><h2>Settings</h2><div class="row">
 <label for="full">Everything plays at<select id="full"></select></label>
 <label for="unit">Units<select id="unit"><option value="k">km/h</option><option value="m">mph</option></select></label></div>
@@ -80,31 +89,44 @@ input[type=range]::-moz-range-thumb{width:34px;height:34px;border-radius:50%;bac
 {
 const $=i=>document.getElementById(i),clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
 const framed=(()=>{try{return self!==top}catch{return true}})();
-const L=[['pad','Pad',0],['hat','Hats',.06],['kick','Kick',.12],['bass','Bass',.25],['clap','Clap',.38],['acid','Acid',.5],['stab','Stab',.65],['ride','Ride',.82]];
-const S={mode:'hand',v:32,target:0,speed:0,lift:false,full:60,unit:'k',mute:{},on:{},bpm:116};
-try{const o=JSON.parse(localStorage.getItem('skitechno')||'{}');if([30,45,60,80].includes(o.full))S.full=o.full;if('km'.includes(o.unit||'x'))S.unit=o.unit}catch{}
-const keep=()=>{try{localStorage.setItem('skitechno',JSON.stringify({full:S.full,unit:S.unit}))}catch{}};
+const L=[['pad','Pad',0],['hat','Hats',.06],['kick','Kick',.12],['lead','Lead',.18],['bass','Bass',.25],['clap','Clap',.38],['acid','Acid',.5],['stab','Stab',.65],['ride','Ride',.82]];
+const S={mode:'hand',v:32,target:0,speed:0,lift:false,full:60,unit:'k',mute:{},on:{},bpm:116,dist:0,acc:0,turn:0,bend:0,alt:null,band:0,cell:null,phrases:0};
+try{const o=JSON.parse(localStorage.getItem('skitechno')||'{}');if([30,45,60,80].includes(o.full))S.full=o.full;if('km'.includes(o.unit||'x'))S.unit=o.unit;if(Number.isInteger(o.seed))S.seed=o.seed}catch{}
+const keep=()=>{try{localStorage.setItem('skitechno',JSON.stringify({full:S.full,unit:S.unit,seed:S.seed}))}catch{}};
 const energy=()=>S.lift?.05:clamp(S.speed/S.full);
 
 /* ---------- composition ---------- */
 let rnd=Math.random,T;
 const pick=a=>a[Math.floor(rnd()*a.length)];
-function compose(){
-  let s=Math.floor(Math.random()*2**32);
-  rnd=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const hash=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+function compose(seed=Math.floor(Math.random()*2**31)){
+  S.seed=seed;keep();rnd=rng(seed);
   T={root:pick([40,41,42,43,45]),scale:pick([[0,2,3,5,7,8,10],[0,1,3,5,7,8,10],[0,2,3,5,7,9,10]]),
     prog:pick([[0,0,0,0],[0,0,5,5],[0,0,3,6],[0,5,3,6]])};
   T.bass=pick([[0,0,1,0],[0,1,1,1],[0,0,1,1]]).flatMap((_,i,a)=>a).map(x=>x?pick([0,0,0,0,7,2,4]):null);
   T.acid=Array.from({length:16},acidStep);T.stab=stabs();T.hat=Array.from({length:16},()=>rnd()<.45);
+  T.shift=0;T.cell=null;phrase(place());
+}
+/* The place seeds the phrase, so skiing the same piste with the same track brings the same tune back. */
+const place=()=>S.cell||'sim'+Math.floor(S.dist/120);
+function phrase(cell){
+  T.cell=cell;S.phrases++;const was=rnd;rnd=rng(hash(S.seed+'|'+cell));
+  let d=pick([0,2,4,7]);
+  const bar=()=>Array.from({length:16},(_,i)=>{const j=pick([-3,-2,-2,-1,-1,1,1,2,2,3,4]);d=d+j<0||d+j>9?d-j:d+j;d=clamp(d,0,9);return{d,p:rnd()*(i%4===0?.75:i%2?1.2:.9)}});
+  const A=bar(),vary=(m,n)=>{const v=bar();return m.map((x,i)=>i<16-n?x:v[i])};
+  T.lead=[A,vary(A,4),A,vary(A,10)].flat();
+  T.acid=Array.from({length:16},acidStep);T.stab=stabs();
+  rnd=was;
 }
 function acidStep(){return rnd()<.68?{d:pick([0,0,0,2,4,6,7,7,9]),acc:rnd()<.3,len:rnd()<.25?1.9:.8}:null}
 function stabs(){const k=pick([3,4,5]),o=pick([0,2,3]);return Array.from({length:16},(_,i)=>((i+o)*k)%16<k)}
-const note=(d,o=0)=>{const n=T.scale.length;return T.root+12*(o+Math.floor(d/n))+T.scale[((d%n)+n)%n]};
+const note=(d,o=0)=>{const n=T.scale.length;return T.root+T.shift+12*(o+Math.floor(d/n))+T.scale[((d%n)+n)%n]};
 const hz=m=>440*2**((m-69)/12);
 
 /* ---------- synth ---------- */
 let A=null,playing=false,timer,step=0,next=0;
-const hits=[];
+const hits=[],roll=[],marks=[];let cut=0,heard=null;
 function build(){
   const c=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
   const G=(v,to)=>{const g=c.createGain();g.gain.value=v;if(to)g.connect(to);return g};
@@ -122,7 +144,7 @@ function build(){
   const rev=c.createConvolver();rev.buffer=ir;rev.connect(G(.35,duck));
   const dly=c.createDelay(1),fb=G(.42);dly.connect(fb);fb.connect(dly);dly.connect(G(.4,duck));
   const bus={};for(const[k]of L)bus[k]=G(1,k==='kick'?lim:k==='hat'||k==='clap'||k==='ride'?tone:duck);
-  bus.pad.connect(rev);bus.stab.connect(dly);bus.stab.connect(rev);bus.clap.connect(G(.4,rev));bus.acid.connect(G(.35,dly));
+  bus.pad.connect(rev);bus.lead.connect(dly);bus.lead.connect(G(.5,rev));bus.stab.connect(dly);bus.stab.connect(rev);bus.clap.connect(G(.4,rev));bus.acid.connect(G(.35,dly));
   return{c,out,tone,duck,noise,ride,dly,bus,G};
 }
 function osc(type,f,t,end,to){const o=A.c.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);o.connect(to);o.start(t);o.stop(end);return o}
@@ -139,12 +161,17 @@ const V={
   bass(t,d,len,e){const f=hz(note(d)),g=env(t,.5,len,A.bus.bass),b=filt('lowpass',200,5,g);b.frequency.setValueAtTime(280+1300*e,t);b.frequency.exponentialRampToValueAtTime(110,t+len);osc('sawtooth',f,t,t+len+.05,b);osc('sine',f,t,t+len+.05,g)},
   acid(t,s,len,e){const f=hz(note(s.d,1)),b=filt('lowpass',400,13,env(t,s.acc?.2:.13,len,A.bus.acid)),top=500+3200*e*(s.acc?1.3:.8);b.frequency.setValueAtTime(top,t);b.frequency.exponentialRampToValueAtTime(260,t+len);osc('sawtooth',f,t,t+len+.05,b)},
   stab(t,d,e){const b=filt('lowpass',900+2600*e,3,env(t,.1,.16,A.bus.stab));for(const k of[0,2,4,6])osc('sawtooth',hz(note(d+k,2)),t,t+.25,b)},
+  lead(t,d,e,acc){const c=A.c,f=hz(note(d,2)),len=.2+.12*e-.06*Math.min(0,acc),g=env(t,acc>.3?.17:.13,len,A.bus.lead,.004),b=filt('lowpass',900,4,g);
+    b.frequency.setValueAtTime(clamp(1100+3800*e+1800*acc,700,7500),t);b.frequency.exponentialRampToValueAtTime(500,t+len);
+    for(const x of[-6,6])osc('sawtooth',f,t,t+len+.05,b).detune.value=x;osc('triangle',f,t,t+len+.05,b)},
   pad(t,d,len,e){const g=A.c.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.05,t+len*.35);g.gain.linearRampToValueAtTime(.0001,t+len*1.25);g.connect(A.bus.pad);
     const b=filt('lowpass',600+1600*e,.8,g);for(const k of[0,2,4,8])for(const dt of[-7,7]){osc('sawtooth',hz(note(d+k,1)),t,t+len*1.3,b).detune.value=dt}}
 };
 function tick(n,t,six){
   const e=energy(),s=n%16,bar=Math.floor(n/16);
-  if(s%4===0)for(const[k,,th]of L)S.on[k]=k==='pad'||(S.lift?k==='stab'&&bar%2===0:e>=(S.on[k]?th*.85:th));
+  if(s%4===0)for(const[k,,th]of L)S.on[k]=k==='pad'||(S.lift?k==='lead'||k==='stab'&&bar%2===0:e>=(S.on[k]?th*.85:th));
+  if(s===0&&place()!==T.cell){phrase(place());marks.push(roll.length+cut)}
+  if(n%32===0)T.shift=[0,3,-2,5,1,-4][((S.band%6)+6)%6];
   if(s===0&&bar){
     if(bar%2===0)for(let i=0;i<2;i++)T.acid[Math.floor(rnd()*16)]=acidStep();
     if(bar%4===0)T.hat[Math.floor(rnd()*16)]=rnd()<.45;
@@ -155,9 +182,14 @@ function tick(n,t,six){
   if(n%32===0)go('pad',()=>V.pad(t,ch,six*32,e));
   if(s%4===0&&!fill)go('kick',()=>V.kick(t,e));
   if(s%4===2)go('hat',()=>V.hat(t,e,e>.2));else if(T.hat[s]&&e>.3)go('hat',()=>V.hat(t,e));
+  const m=T.lead[n%64];
+  if(m.p<(S.lift?.22:clamp(.26+.28*e+.22*S.acc,.12,.75))){
+    let d=m.d+Math.round(S.bend*4+S.acc*3);if(s%8===0)d=ch+[0,2,4,7,9].reduce((a,x)=>Math.abs(ch+x-d)<Math.abs(ch+a-d)?x:a,0);
+    if(d===heard&&s%8)d+=m.p*1e4%2<1?1:-1;while(d<-5)d+=T.scale.length;while(d>14)d-=T.scale.length;heard=d;go('lead',()=>{V.lead(t,d,e,S.acc);roll.push([t,note(d,2)]);if(roll.length>48){roll.shift();cut++}});
+  }
   const b=T.bass[s];if(b!==null)go('bass',()=>V.bass(t,b+ch,six*.95,e));
   if(s===4||s===12||fill)go('clap',()=>V.clap(t));
-  const a=T.acid[s];if(a)go('acid',()=>V.acid(t,{...a,d:a.d+ch},six*a.len,e));
+  const a=T.acid[s];if(a)go('acid',()=>V.acid(t,{...a,d:a.d+ch},six*a.len,clamp(e+.25*S.acc)));
   if(T.stab[s])go('stab',()=>V.stab(t,ch,e));
   if(s%2===0)go('ride',()=>V.ride(t,e,s%4===2));
 }
@@ -178,7 +210,7 @@ async function start(){
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
   try{A=A||build();await A.c.resume()}catch{msg("This browser wouldn't start audio. Tap Play again.");return}
   step=0;next=A.c.currentTime+.08;S.on={};hits.length=0;
-  A.out.gain.cancelScheduledValues(0);A.out.gain.setTargetAtTime(.8,A.c.currentTime,.03);
+  A.out.gain.cancelScheduledValues(0);A.out.gain.setTargetAtTime(.7,A.c.currentTime,.03);
   playing=true;$('play').textContent='Stop';clearInterval(timer);timer=setInterval(schedule,30);schedule();wake();
 }
 function stop(){playing=false;clearInterval(timer);$('play').textContent='Play';
@@ -190,9 +222,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&playing){
 const DEMO=[[0,0],[4,0],[10,24],[17,42],[22,36],[30,62],[36,70],[41,48],[45,22],[50,40],[56,58],[61,12],[64,0],[68,0],[70,16,1],[84,16,1],[86,0]];
 let demo0=0,watch=null,fix=null,lastFix=0,alt=[];
 const msg=t=>{if($('msg').textContent!==t)$('msg').textContent=t};
-const hint=framed?"Simulated speed. Live GPS can't run inside Claude.":'Drag the slider, or switch to Live GPS.';
+const hint=framed?"Simulated speed and turns. Live GPS can't run inside Claude.":'Simulated speed and turns. Switch to Live GPS to use your own.';
 function setMode(m){
-  S.mode=m;S.lift=false;for(const k of['hand','demo','gps'])$('m-'+k).setAttribute('aria-pressed',k===m);
+  S.mode=m;S.lift=false;S.turn=0;S.alt=null;S.cell=S.grid=null;for(const k of['hand','demo','gps'])$('m-'+k).setAttribute('aria-pressed',k===m);
   $('v').disabled=m!=='hand';document.querySelector('.spd').hidden=m!=='hand';
   if(watch!==null){navigator.geolocation.clearWatch(watch);watch=null}
   if(m==='hand'){S.target=+$('v').value;msg(hint)}
@@ -205,15 +237,34 @@ function onFix(p){
   let v=c.speed;
   if(typeof v!=='number'||!(v>=0)){v=0;if(fix){const dt=(now-fix.t)/1000,r=Math.PI/180,x=(c.longitude-fix.lo)*r*Math.cos(c.latitude*r),y=(c.latitude-fix.la)*r,d=6371000*Math.hypot(x,y);if(dt>.5&&d>Math.min(c.accuracy,12)*.5)v=d/dt}}
   if(v>50)return;
-  fix={t:now,la:c.latitude,lo:c.longitude};lastFix=performance.now();
-  if(c.altitude!==null&&!(c.altitudeAccuracy>25)){alt.push([now,c.altitude]);while(alt.length&&now-alt[0][0]>25000)alt.shift()}
-  const span=alt.length>1?(now-alt[0][0])/1000:0,climb=span>15?(c.altitude-alt[0][1])/span:0;
+  const gap=fix?(now-fix.t)/1000:0;let hd=c.heading;
+  if((typeof hd!=='number'||!(hd>=0))&&fix){const r=Math.PI/180,x=(c.longitude-fix.lo)*Math.cos(c.latitude*r),y=c.latitude-fix.la;hd=Math.hypot(x,y)*111195>3?(Math.atan2(x,y)/r+360)%360:null}
+  if(v<1.5||typeof hd!=='number'||!(hd>=0)){S.turn=0;hd=null}
+  else if(fix&&typeof fix.hd==='number'&&gap>.2&&gap<4)S.turn+=(clamp(wrap(hd-fix.hd)/gap/25,-1,1)-S.turn)*.7;
+  locate(c.latitude,c.longitude);
+  fix={t:now,la:c.latitude,lo:c.longitude,hd};lastFix=performance.now();
+  if(typeof c.altitude==='number'&&!(c.altitudeAccuracy>25)){S.alt=S.alt===null?c.altitude:S.alt+(c.altitude-S.alt)*.25;alt.push([now,c.altitude]);while(alt.length&&now-alt[0][0]>25000)alt.shift()}
+  const span=alt.length>1?(now-alt[0][0])/1000:0,climb=span>15?(alt.at(-1)[1]-alt[0][1])/span:0;
   S.lift=climb>.6&&v>1&&v<10;S.target=v<.7?0:v*3.6;
   msg(S.lift?'Climbing, so this sounds like a lift. Holding the ambient part.':'Live GPS, accurate to about '+Math.round(c.accuracy)+' m. Keep the screen on.');
 }
+const wrap=a=>((a+540)%360+360)%360-180;
+function move(dt,before){
+  const k=x=>1-Math.exp(-dt/x),ms=S.speed/3.6;if(!dt)return;
+  S.acc+=(clamp((S.speed-before)/3.6/dt/2.5,-1,1)-S.acc)*k(.7);
+  if(playing)S.dist+=ms*dt;
+  if(S.mode!=='gps'){S.turn=S.lift||ms<1?0:Math.sin(S.dist/32)*Math.min(1,ms/6);if(playing)S.alt=(S.alt??2400)+ms*dt*(S.lift?.4:-.18)}
+  S.bend=clamp(S.bend+S.turn*dt*.55-S.bend*k(1.8),-1,1);
+  if(S.alt!==null&&Math.abs(S.alt-(S.band+.5)*100)>65)S.band=Math.floor(S.alt/100);
+}
+/* 120 m squares, with a margin so GPS wobble on an edge doesn't flip the phrase */
+function locate(la,lo){
+  const y=la*111195/120,x=lo*111195*Math.cos(Math.round(la)*Math.PI/180)/120,c=S.grid;
+  if(!c||Math.abs(x-c[0]-.5)>.65||Math.abs(y-c[1]-.5)>.65){S.grid=[Math.floor(x),Math.floor(y)];S.cell=S.grid.join(',')}
+}
 function feed(now){
   if(S.mode==='demo'){const t=((now-demo0)/1000)%86;let i=1;while(DEMO[i][0]<t)i++;const a=DEMO[i-1],b=DEMO[i];S.target=a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]);S.lift=!!(a[2]||b[2])}
-  if(S.mode==='gps'&&lastFix&&now-lastFix>8000){S.target=0;S.lift=false;msg('GPS signal lost, winding down until it returns.')}
+  if(S.mode==='gps'&&lastFix&&now-lastFix>8000){S.target=0;S.turn=0;S.lift=false;msg('GPS signal lost, winding down until it returns.')}
 }
 
 /* ---------- picture ---------- */
@@ -249,31 +300,47 @@ function draw(e){
   g.restore();
 }
 
+const rc=$('roll'),q=rc.getContext('2d'),KEYS=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+function sheet(){
+  const d=Math.min(devicePixelRatio||1,2),w=rc.clientWidth,h=rc.clientHeight;if(rc.width!==Math.round(w*d)){rc.width=Math.round(w*d);rc.height=Math.round(h*d)}
+  q.setTransform(d,0,0,d,0,0);q.clearRect(0,0,w,h);
+  const now=playing&&A?A.c.currentTime:0,gapx=(w-28)/47,lo=58,hi=94;while(marks.length&&marks[0]<cut)marks.shift();
+  q.fillStyle='#6f6763';for(const m of marks)q.fillRect(14+(m-cut)*gapx-gapx/2,10,1.5,h-20);
+  roll.forEach(([t,n],i)=>{if(t>now&&playing)return;const x=14+i*gapx,y=h-14-(clamp(n,lo,hi)-lo)/(hi-lo)*(h-28),f=playing?clamp(1-(now-t)*3):0;q.fillStyle=f>.02?'#fff':'#ff5a1f';q.beginPath();q.arc(x,y,3+3*f,0,7);q.fill()});
+}
+let said=0;
+function shape(now){
+  if(now-said<250)return;said=now;
+  const t=S.turn>.25?'turning right':S.turn<-.25?'turning left':'straight',a=S.acc>.12?'speeding up':S.acc<-.12?'braking':'steady';
+  const km=S.unit==='m'?(S.dist/1609).toFixed(2)+' mi':(S.dist/1000).toFixed(2)+' km';
+  $('shape').textContent=!playing?'Press Play to hear it.':`${km}, key of ${KEYS[(T.root+T.shift)%12]}, ${S.lift?'on the lift':S.speed<1?'standing still':t+', '+a}`;
+}
+
 /* ---------- controls and loop ---------- */
 $('layers').innerHTML=L.map(([k,n])=>`<button id="l-${k}" aria-pressed="true"><i><b></b></i>${n}</button>`).join('');
 for(const[k]of L)$('l-'+k).onclick=ev=>{S.mute[k]=!S.mute[k];ev.currentTarget.setAttribute('aria-pressed',!S.mute[k])};
 const units=()=>{const m=S.unit==='m';$('unitl').textContent=m?'mph':'km/h';$('full').innerHTML=[30,45,60,80].map(f=>`<option value="${f}"${f===S.full?' selected':''}>${m?Math.round(f/1.609)+' mph':f+' km/h'}</option>`).join('');$('unit').value=S.unit};
 $('full').onchange=e=>{S.full=+e.target.value;keep()};$('unit').onchange=e=>{S.unit=e.target.value;units();keep()};
 $('play').onclick=()=>playing?stop():start();
-$('fresh').onclick=()=>{compose();if(playing)step=0;else start()};
+$('fresh').onclick=()=>{compose();roll.length=marks.length=cut=0;if(playing)step=0;else start()};
 $('v').oninput=()=>{S.v=+$('v').value;if(S.mode==='hand')S.target=S.v};
 $('m-hand').onclick=()=>setMode('hand');$('m-demo').onclick=()=>{setMode('demo');if(!playing)start()};
 if(!framed&&'geolocation'in navigator){$('m-gps').hidden=false;$('m-gps').onclick=()=>{setMode('gps');if(!playing)start()}}
 const glow={};let last=performance.now();
 function frame(now){
-  const dt=Math.min(.1,(now-last)/1000);last=now;feed(now);
-  S.speed+=(S.target-S.speed)*(1-Math.exp(-dt/(S.mode==='gps'?1.1:.45)));if(S.speed<.3&&!S.target)S.speed=0;
+  const dt=Math.min(.1,(now-last)/1000);last=now;feed(now);const before=S.speed;
+  S.speed+=(S.target-S.speed)*(1-Math.exp(-dt/(S.mode==='gps'?1.1:.45)));if(S.speed<.3&&!S.target)S.speed=0;move(dt,before);
   const e=energy();if(!still.matches)off+=dt*S.speed*7;
   if(playing&&A)while(hits.length&&hits[0][0]<=A.c.currentTime){const k=hits.shift()[1];glow[k]=1;if(k==='kick')beat=1}
   beat*=Math.exp(-dt*9);
   for(const[k]of L){glow[k]=(glow[k]||0)*Math.exp(-dt*(k==='pad'?.8:9));const b=$('l-'+k);b.classList.toggle('on',!!(playing&&S.on[k]));b.style.setProperty('--h',still.matches?.6:glow[k].toFixed(2))}
   $('num').textContent=Math.round(S.speed/(S.unit==='m'?1.609:1));$('bpm').textContent=Math.round(116+32*e);
   $('stage').textContent=S.lift?'On the lift':S.speed<1?'Standing still':e<.25?'Gliding':e<.5?'Cruising':e<.82?'Fast':'Flat out';
-  draw(e);requestAnimationFrame(frame);
+  draw(e);sheet();shape(now);requestAnimationFrame(frame);
 }
 /* keeps the tempo following GPS while the page is not being drawn */
-setInterval(()=>{if(document.hidden){const n=performance.now();feed(n);S.speed+=(S.target-S.speed)*.6;last=n}},1000);
-const boot=d=>{if(d&&Number.isFinite(d.v)){$('v').value=d.v;S.v=d.v}compose();units();setMode(d?.mode==='demo'?'demo':'hand');S.speed=S.target;requestAnimationFrame(frame)};
+setInterval(()=>{if(document.hidden){const n=performance.now();feed(n);const b=S.speed;S.speed+=(S.target-S.speed)*.6;move(1,b);last=n}},1000);
+const boot=d=>{if(d&&Number.isFinite(d.v)){$('v').value=d.v;S.v=d.v}compose(S.seed);units();setMode(d?.mode==='demo'?'demo':'hand');S.speed=S.target;requestAnimationFrame(frame)};
 window.claude?.hot?.snapshot?.(()=>({v:S.v,mode:S.mode}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
 }
