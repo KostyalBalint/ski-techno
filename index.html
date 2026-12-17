@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Ski speed techno</title>
+<meta name="claude:search" content="A generative techno instrument driven by skiing speed. Press play, then drag a speed slider or run a simulated descent: faster skiing raises the tempo, opens the filter and adds layers such as kick, bass, acid and ride. Orange sky, white slope and an animated skier. Also known as adaptive or procedural ski music.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--sky:#ff5a1f;--snow:#fff;--ink:#16110e;--blue:#1c34e0;--shade:#e4e8fb}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--snow);color:var(--ink);font:16px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button,select{min-height:44px;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.in{max-width:760px;margin:auto;padding-inline:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.sky{position:relative;height:clamp(330px,54svh,520px);background:var(--sky);overflow:hidden}
+.sky canvas{position:absolute;inset:0;width:100%;height:100%}
+.sky .in{position:relative;padding-top:14px}
+h1{font-size:17px;line-height:1.2;font-weight:700;margin:0}
+.now{display:flex;align-items:flex-end;gap:10px;margin-top:2px}
+#num{font-size:clamp(104px,32vw,176px);line-height:.86;font-weight:850;font-stretch:78%;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.now p{margin:0 0 6px;font-weight:650;line-height:1.3}
+</style>
+<section class="sky"><canvas id="cv" aria-hidden="true"></canvas><div class="in">
+<h1>Ski speed techno</h1>
+<div class="now"><span id="num">0</span><p><span id="unitl">km/h</span><br><span id="bpm">116</span> BPM<br><span id="stage">Standing still</span></p></div>
+</div></section>
+
+<style>
+.ctl{padding-block:14px 8px}
+.top{display:flex;gap:10px}
+.top button{border:0;border-radius:999px;font-weight:750;height:56px}
+#play{flex:1.4;background:var(--blue);color:#fff;font-size:19px}
+#fresh{flex:1;background:var(--shade)}
+.src{display:flex;gap:4px;background:var(--shade);border-radius:999px;padding:4px;margin-top:14px}
+.src button{flex:1;border:0;border-radius:999px;background:none;font-weight:650}
+.src button[aria-pressed=true]{background:var(--ink);color:#fff}
+#msg{margin:10px 0 0;font-size:15px;min-height:1.5em}
+.spd{display:block;margin-top:6px;font-weight:650}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:52px;margin:0;background:none;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:14px;border-radius:9px;background:linear-gradient(90deg,var(--shade),var(--sky))}
+input[type=range]::-moz-range-track{height:14px;border-radius:9px;background:linear-gradient(90deg,var(--shade),var(--sky))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:40px;height:40px;margin-top:-13px;border-radius:50%;background:var(--ink);border:4px solid #fff;box-shadow:0 0 0 2px var(--ink)}
+input[type=range]::-moz-range-thumb{width:34px;height:34px;border-radius:50%;background:var(--ink);border:4px solid #fff;box-shadow:0 0 0 2px var(--ink)}
+</style>
+<section class="in ctl">
+<div class="top"><button id="play">Play</button><button id="fresh">New track</button></div>
+<div class="src" role="group" aria-label="Speed source">
+<button id="m-hand" aria-pressed="true">Slider</button><button id="m-demo" aria-pressed="false">Demo run</button><button id="m-gps" aria-pressed="false" hidden>Live GPS</button></div>
+<p id="msg" role="status"></p>
+<label class="spd" for="v">Speed<input id="v" type="range" min="0" max="100" step="1" value="32"></label>
+</section>
+
+<style>
+.lay h2,.set h2{font-size:17px;margin:10px 0 8px}
+#layers{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+#layers button{border:0;background:none;padding:0;font-size:13px;font-weight:600;text-align:center}
+#layers i{display:block;height:76px;border-radius:8px;background:var(--shade);margin-bottom:5px;position:relative;overflow:hidden}
+#layers i b{position:absolute;inset:0;background:var(--blue);opacity:0}
+#layers .on i b{opacity:calc(.5 + .5*var(--h,0))}
+#layers [aria-pressed=false]{text-decoration:line-through}
+#layers [aria-pressed=false] i b{opacity:0}
+.lay p,.set p{font-size:15px;margin:8px 0 0;max-width:62ch}
+.set{padding-bottom:40px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.row label{font-size:15px;font-weight:600}
+.row select{display:block;width:100%;margin-top:4px;border:2px solid var(--ink);border-radius:10px;background:#fff;padding:0 10px;font-size:16px}
+</style>
+<section class="in lay"><h2>Layers join as you speed up</h2><div id="layers"></div><p>Tap a layer to mute it.</p></section>
+<section class="in set"><h2>Settings</h2><div class="row">
+<label for="full">Everything plays at<select id="full"></select></label>
+<label for="unit">Units<select id="unit"><option value="k">km/h</option><option value="m">mph</option></select></label></div>
+<p>Going faster than that adds nothing more, so set it to a speed you're comfortable at. Keep the volume low enough to hear people around you.</p>
+</section>
+
+<script>
+{
+const $=i=>document.getElementById(i),clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const framed=(()=>{try{return self!==top}catch{return true}})();
+const L=[['pad','Pad',0],['hat','Hats',.06],['kick','Kick',.12],['bass','Bass',.25],['clap','Clap',.38],['acid','Acid',.5],['stab','Stab',.65],['ride','Ride',.82]];
+const S={mode:'hand',v:32,target:0,speed:0,lift:false,full:60,unit:'k',mute:{},on:{},bpm:116};
+try{const o=JSON.parse(localStorage.getItem('skitechno')||'{}');if([30,45,60,80].includes(o.full))S.full=o.full;if('km'.includes(o.unit||'x'))S.unit=o.unit}catch{}
+const keep=()=>{try{localStorage.setItem('skitechno',JSON.stringify({full:S.full,unit:S.unit}))}catch{}};
+const energy=()=>S.lift?.05:clamp(S.speed/S.full);
+
+/* ---------- composition ---------- */
+let rnd=Math.random,T;
+const pick=a=>a[Math.floor(rnd()*a.length)];
+function compose(){
+  let s=Math.floor(Math.random()*2**32);
+  rnd=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  T={root:pick([40,41,42,43,45]),scale:pick([[0,2,3,5,7,8,10],[0,1,3,5,7,8,10],[0,2,3,5,7,9,10]]),
+    prog:pick([[0,0,0,0],[0,0,5,5],[0,0,3,6],[0,5,3,6]])};
+  T.bass=pick([[0,0,1,0],[0,1,1,1],[0,0,1,1]]).flatMap((_,i,a)=>a).map(x=>x?pick([0,0,0,0,7,2,4]):null);
+  T.acid=Array.from({length:16},acidStep);T.stab=stabs();T.hat=Array.from({length:16},()=>rnd()<.45);
+}
+function acidStep(){return rnd()<.68?{d:pick([0,0,0,2,4,6,7,7,9]),acc:rnd()<.3,len:rnd()<.25?1.9:.8}:null}
+function stabs(){const k=pick([3,4,5]),o=pick([0,2,3]);return Array.from({length:16},(_,i)=>((i+o)*k)%16<k)}
+const note=(d,o=0)=>{const n=T.scale.length;return T.root+12*(o+Math.floor(d/n))+T.scale[((d%n)+n)%n]};
+const hz=m=>440*2**((m-69)/12);
+
+/* ---------- synth ---------- */
+let A=null,playing=false,timer,step=0,next=0;
+const hits=[];
+function build(){
+  const c=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});
+  const G=(v,to)=>{const g=c.createGain();g.gain.value=v;if(to)g.connect(to);return g};
+  const out=G(0,c.destination),lim=c.createDynamicsCompressor();
+  lim.threshold.value=-10;lim.ratio.value=12;lim.attack.value=.003;lim.release.value=.12;lim.connect(out);
+  const tone=c.createBiquadFilter();tone.type='lowpass';tone.frequency.value=2000;tone.Q.value=.6;tone.connect(lim);
+  const duck=G(1,tone);
+  const noise=c.createBuffer(1,c.sampleRate,c.sampleRate),nd=noise.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+  const ir=c.createBuffer(2,c.sampleRate*2.2,c.sampleRate);for(let k=0;k<2;k++){const d=ir.getChannelData(k);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**3}
+  const rev=c.createConvolver();rev.buffer=ir;rev.connect(G(.35,duck));
+  const dly=c.createDelay(1),fb=G(.42);dly.connect(fb);fb.connect(dly);dly.connect(G(.4,duck));
+  const bus={};for(const[k]of L)bus[k]=G(1,k==='kick'?lim:k==='hat'||k==='clap'||k==='ride'?tone:duck);
+  bus.pad.connect(rev);bus.stab.connect(dly);bus.stab.connect(rev);bus.clap.connect(G(.4,rev));bus.acid.connect(G(.35,dly));
+  return{c,out,tone,duck,noise,dly,bus,G};
+}
+function osc(type,f,t,end,to){const o=A.c.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);o.connect(to);o.start(t);o.stop(end);return o}
+function env(t,peak,dec,to,att=.002){const g=A.c.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+att);g.gain.exponentialRampToValueAtTime(.0001,t+att+dec);g.connect(to);return g}
+function filt(type,f,q,to){const b=A.c.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;b.connect(to);return b}
+function nz(t,dur,to){const n=A.c.createBufferSource();n.buffer=A.noise;n.connect(to);n.start(t,Math.random()*.5);n.stop(t+dur)}
+const V={
+  kick(t,e){const o=osc('sine',165,t,t+.45,env(t,.95,.26+.1*e,A.bus.kick));o.frequency.exponentialRampToValueAtTime(47,t+.075);
+    nz(t,.02,filt('highpass',2500,.5,env(t,.16*e+.02,.015,A.bus.kick)));
+    const g=A.duck.gain;g.setValueAtTime(.32,t);g.linearRampToValueAtTime(1,t+.24)},
+  hat(t,e,open){nz(t,.3,filt('highpass',8200,.7,env(t,open?.2:.11+.06*e,open?.15:.035,A.bus.hat)))},
+  clap(t){for(const d of[0,.011,.023])nz(t+d,.25,filt('bandpass',1700,1.1,env(t+d,.42,d>.02?.16:.012,A.bus.clap)))},
+  ride(t,e){const h=filt('highpass',6000,.7,env(t,.09,.2,A.bus.ride));for(const f of[3170,4423,5281])osc('square',f,t,t+.25,h);nz(t,.2,h)},
+  bass(t,d,len,e){const f=hz(note(d)),g=env(t,.5,len,A.bus.bass),b=filt('lowpass',200,5,g);b.frequency.setValueAtTime(280+1300*e,t);b.frequency.exponentialRampToValueAtTime(110,t+len);osc('sawtooth',f,t,t+len+.05,b);osc('sine',f,t,t+len+.05,g)},
+  acid(t,s,len,e){const f=hz(note(s.d,1)),b=filt('lowpass',400,13,env(t,s.acc?.2:.13,len,A.bus.acid)),top=500+3200*e*(s.acc?1.3:.8);b.frequency.setValueAtTime(top,t);b.frequency.exponentialRampToValueAtTime(260,t+len);osc('sawtooth',f,t,t+len+.05,b)},
+  stab(t,d,e){const b=filt('lowpass',900+2600*e,3,env(t,.1,.16,A.bus.stab));for(const k of[0,2,4,6])osc('sawtooth',hz(note(d+k,2)),t,t+.25,b)},
+  pad(t,d,len,e){const g=A.c.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.05,t+len*.35);g.gain.linearRampToValueAtTime(.0001,t+len*1.25);g.connect(A.bus.pad);
+    const b=filt('lowpass',600+1600*e,.8,g);for(const k of[0,2,4,8])for(const dt of[-7,7]){osc('sawtooth',hz(note(d+k,1)),t,t+len*1.3,b).detune.value=dt}}
+};
+function tick(n,t,six){
+  const e=energy(),s=n%16,bar=Math.floor(n/16);
+  if(s%4===0)for(const[k,,th]of L)S.on[k]=k==='pad'||(S.lift?k==='stab'&&bar%2===0:e>=(S.on[k]?th*.85:th));
+  if(s===0&&bar){
+    if(bar%2===0)for(let i=0;i<2;i++)T.acid[Math.floor(rnd()*16)]=acidStep();
+    if(bar%4===0)T.hat[Math.floor(rnd()*16)]=rnd()<.45;
+    if(bar%8===0)T.stab=stabs();
+  }
+  const ch=T.prog[Math.floor(bar/2)%4],go=(k,f)=>{if(S.on[k]&&!S.mute[k]){f();hits.push([t,k])}};
+  const fill=bar%8===7&&s>=12&&e>.45;
+  if(n%32===0)go('pad',()=>V.pad(t,ch,six*32,e));
+  if(s%4===0&&!fill)go('kick',()=>V.kick(t,e));
+  if(s%4===2)go('hat',()=>V.hat(t,e,e>.2));else if(T.hat[s]&&e>.3)go('hat',()=>V.hat(t,e));
+  const b=T.bass[s];if(b!==null)go('bass',()=>V.bass(t,b+ch,six*.95,e));
+  if(s===4||s===12||fill)go('clap',()=>V.clap(t));
+  const a=T.acid[s];if(a)go('acid',()=>V.acid(t,{...a,d:a.d+ch},six*a.len,e));
+  if(T.stab[s])go('stab',()=>V.stab(t,ch,e));
+  if(s%2===0)go('ride',()=>V.ride(t,e));
+}
+function schedule(){
+  const c=A.c;if(c.state!=='running'){return}
+  if(next<c.currentTime)next=c.currentTime+.06;
+  const ahead=document.hidden?1.6:.16;
+  while(next<c.currentTime+ahead){
+    const e=energy();S.bpm=116+32*e;const six=15/S.bpm;
+    A.tone.frequency.setTargetAtTime(900*2**(4.2*e),next,.12);
+    A.dly.delayTime.setTargetAtTime(six*3,next,.2);
+    tick(step++,next,six);next+=six;
+  }
+}
+let lock=null;
+async function wake(){try{lock=await navigator.wakeLock.request('screen')}catch{}}
+async function start(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  try{A=A||build();await A.c.resume()}catch{msg("This browser wouldn't start audio. Tap Play again.");return}
+  step=0;next=A.c.currentTime+.08;S.on={};hits.length=0;
+  A.out.gain.cancelScheduledValues(0);A.out.gain.setTargetAtTime(.8,A.c.currentTime,.03);
+  playing=true;$('play').textContent='Stop';clearInterval(timer);timer=setInterval(schedule,30);schedule();wake();
+}
+function stop(){playing=false;clearInterval(timer);$('play').textContent='Play';
+  A.out.gain.cancelScheduledValues(0);A.out.gain.setTargetAtTime(0,A.c.currentTime,.05);S.on={};
+  setTimeout(()=>{if(!playing)A.c.suspend()},400);try{lock?.release()}catch{}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&playing){A.c.resume().catch(()=>{});wake()}});
+
+/* ---------- speed sources ---------- */
+const DEMO=[[0,0],[4,0],[10,24],[17,42],[22,36],[30,62],[36,70],[41,48],[45,22],[50,40],[56,58],[61,12],[64,0],[68,0],[70,16,1],[84,16,1],[86,0]];
+let demo0=0,watch=null,fix=null,lastFix=0,alt=[];
+const msg=t=>{if($('msg').textContent!==t)$('msg').textContent=t};
+const hint=framed?"Simulated speed. Live GPS can't run inside Claude.":'Drag the slider, or switch to Live GPS.';
+function setMode(m){
+  S.mode=m;S.lift=false;for(const k of['hand','demo','gps'])$('m-'+k).setAttribute('aria-pressed',k===m);
+  $('v').disabled=m!=='hand';document.querySelector('.spd').hidden=m!=='hand';
+  if(watch!==null){navigator.geolocation.clearWatch(watch);watch=null}
+  if(m==='hand'){S.target=+$('v').value;msg(hint)}
+  if(m==='demo'){demo0=performance.now();msg('A made-up run: two descents, a stop, then the lift.')}
+  if(m==='gps'){S.target=0;fix=null;alt=[];lastFix=0;msg('Waiting for a GPS fix. Allow location if asked.');
+    watch=navigator.geolocation.watchPosition(onFix,er=>{if(er.code===1){setMode('hand');msg('Location is blocked. Allow it for this site in your browser settings, then try again.')}else msg('No GPS fix yet. Try with a clear view of the sky.')},{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
+}
+function onFix(p){
+  const c=p.coords,now=p.timestamp;if(c.accuracy>60){msg('Weak GPS signal, waiting for a better fix.');return}
+  let v=c.speed;
+  if(typeof v!=='number'||!(v>=0)){v=0;if(fix){const dt=(now-fix.t)/1000,r=Math.PI/180,x=(c.longitude-fix.lo)*r*Math.cos(c.latitude*r),y=(c.latitude-fix.la)*r,d=6371000*Math.hypot(x,y);if(dt>.5&&d>Math.min(c.accuracy,12)*.5)v=d/dt}}
+  if(v>50)return;
+  fix={t:now,la:c.latitude,lo:c.longitude};lastFix=performance.now();
+  if(c.altitude!==null&&!(c.altitudeAccuracy>25)){alt.push([now,c.altitude]);while(alt.length&&now-alt[0][0]>25000)alt.shift()}
+  const span=alt.length>1?(now-alt[0][0])/1000:0,climb=span>15?(c.altitude-alt[0][1])/span:0;
+  S.lift=climb>.6&&v>1&&v<10;S.target=v<.7?0:v*3.6;
+  msg(S.lift?'Climbing, so this sounds like a lift. Holding the ambient part.':'Live GPS, accurate to about '+Math.round(c.accuracy)+' m. Keep the screen on.');
+}
+function feed(now){
+  if(S.mode==='demo'){const t=((now-demo0)/1000)%86;let i=1;while(DEMO[i][0]<t)i++;const a=DEMO[i-1],b=DEMO[i];S.target=a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]);S.lift=!!(a[2]||b[2])}
+  if(S.mode==='gps'&&lastFix&&now-lastFix>8000){S.target=0;S.lift=false;msg('GPS signal lost, winding down until it returns.')}
+}
+
+/* ---------- picture ---------- */
+const cv=$('cv'),g=cv.getContext('2d');let W=0,H=0,off=0,beat=0;
+const fit=()=>{const d=Math.min(devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)};
+const ro=new ResizeObserver(fit);ro.observe(cv);fit();
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+function ridge(y,amp,col,par,w){g.fillStyle=col;g.beginPath();g.moveTo(0,H);const o=(off*par)%(w*4);for(let x=-w*4;x<=W+w*5;x+=w){const k=Math.round(x/w);g.lineTo(x-o,y-amp*[.3,1,.45,.8][((k%4)+4)%4])}g.lineTo(W,H);g.fill()}
+function tree(x,y,h){g.fillStyle='#1a1f6b';g.beginPath();for(let i=0;i<3;i++){const b=y-h*(.1+.27*i),w=h*(.3-.07*i);g.moveTo(x-w,b);g.lineTo(x,b-h*.42);g.lineTo(x+w,b)}g.fill();
+  g.fillStyle='#fff';g.beginPath();g.moveTo(x-h*.07,y-h*.9);g.lineTo(x,y-h*1.06);g.lineTo(x+h*.07,y-h*.9);g.fill();g.fillStyle='#16110e';g.fillRect(x-h*.03,y-h*.1,h*.06,h*.14)}
+function draw(e){
+  g.clearRect(0,0,W,H);
+  g.fillStyle='#ff7a3d';g.beginPath();g.arc(W*.8,H*.4,Math.min(W,520)*(.2+.012*beat),0,7);g.fill();
+  g.fillStyle='#ffe0c4';g.beginPath();g.arc(W*.8,H*.4,Math.min(W,520)*.15,0,7);g.fill();
+  ridge(H*.78,H*.26,'#e2430d',.04,120);ridge(H*.86,H*.2,'#b92f0a',.1,90);
+  const a=S.lift?.04:.05+.25*e,ax=W*.36,ay=H*.78,far=W*1.6;
+  g.save();g.translate(ax,ay);g.rotate(a);
+  const loop=(gap,p,f)=>{const o=(off*p)%gap,b=Math.floor(off*p/gap);for(let i=-Math.ceil(far/gap);i<far/gap;i++)f(i*gap-o,i+b)};
+  loop(95,1,(x,k)=>{const h=46+((k*37%5)+5)%5*11;g.save();g.translate(x,0);g.rotate(-a);tree(0,4,h);g.restore()});
+  g.fillStyle='#fff';g.fillRect(-far,0,far*2,H*2);
+  g.strokeStyle='#cfd6f7';g.lineWidth=3;g.lineCap='round';
+  loop(130,1.5,(x,k)=>{const y=34+((k*53%4)+4)%4*16;g.beginPath();g.moveTo(x,y);g.lineTo(x+20+90*e,y);g.stroke()});
+  /* skier */
+  const t=e,z=Math.min(1.25,H/330);g.translate(0,14);g.scale(z,z);
+  if(e>.05&&!S.lift){g.fillStyle='#dfe5fd';for(let i=0;i<9;i++){const q=(off*.02+i*.37)%1;g.beginPath();g.arc(-22-q*70*(.4+e),-2-q*(1-q)*70*e,2+6*q*e+1,0,7);g.fill()}}
+  g.lineCap=g.lineJoin='round';const ln=(c,w,...p)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()};
+  const hip=[-6-9*t,-32+9*t],sh=[6+10*t,-56+20*t],kn=[9+3*t,-19+3*t],hand=[22+4*t,-38+12*t];
+  ln('#16110e',4,[-34,1],[32,1],[39,-4]);
+  ln('#16110e',10,hip,kn,[0,-3]);ln('#1c34e0',15,hip,sh);ln('#1428ae',6,sh,[14+6*t,-40+14*t],hand);
+  ln('#16110e',2,hand,[hand[0]-10-32*t,-2-12*t]);
+  g.fillStyle='#16110e';g.beginPath();g.arc(sh[0]+6,sh[1]-13+3*t,8.5,0,7);g.fill();
+  ln('#ff5a1f',5,[sh[0]+10,sh[1]-14+3*t],[sh[0]+14,sh[1]-12+3*t]);
+  g.restore();
+}
+
+/* ---------- controls and loop ---------- */
+$('layers').innerHTML=L.map(([k,n])=>`<button id="l-${k}" aria-pressed="true"><i><b></b></i>${n}</button>`).join('');
+for(const[k]of L)$('l-'+k).onclick=ev=>{S.mute[k]=!S.mute[k];ev.currentTarget.setAttribute('aria-pressed',!S.mute[k])};
+const units=()=>{const m=S.unit==='m';$('unitl').textContent=m?'mph':'km/h';$('full').innerHTML=[30,45,60,80].map(f=>`<option value="${f}"${f===S.full?' selected':''}>${m?Math.round(f/1.609)+' mph':f+' km/h'}</option>`).join('');$('unit').value=S.unit};
+$('full').onchange=e=>{S.full=+e.target.value;keep()};$('unit').onchange=e=>{S.unit=e.target.value;units();keep()};
+$('play').onclick=()=>playing?stop():start();
+$('fresh').onclick=()=>{compose();if(playing)step=0;else start()};
+$('v').oninput=()=>{S.v=+$('v').value;if(S.mode==='hand')S.target=S.v};
+$('m-hand').onclick=()=>setMode('hand');$('m-demo').onclick=()=>{setMode('demo');if(!playing)start()};
+if(!framed&&'geolocation'in navigator){$('m-gps').hidden=false;$('m-gps').onclick=()=>{setMode('gps');if(!playing)start()}}
+const glow={};let last=performance.now();
+function frame(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;feed(now);
+  S.speed+=(S.target-S.speed)*(1-Math.exp(-dt/(S.mode==='gps'?1.1:.45)));if(S.speed<.3&&!S.target)S.speed=0;
+  const e=energy();if(!still.matches)off+=dt*S.speed*7;
+  if(playing&&A)while(hits.length&&hits[0][0]<=A.c.currentTime){const k=hits.shift()[1];glow[k]=1;if(k==='kick')beat=1}
+  beat*=Math.exp(-dt*9);
+  for(const[k]of L){glow[k]=(glow[k]||0)*Math.exp(-dt*(k==='pad'?.8:9));const b=$('l-'+k);b.classList.toggle('on',!!(playing&&S.on[k]));b.style.setProperty('--h',still.matches?.6:glow[k].toFixed(2))}
+  $('num').textContent=Math.round(S.speed/(S.unit==='m'?1.609:1));$('bpm').textContent=Math.round(116+32*e);
+  $('stage').textContent=S.lift?'On the lift':S.speed<1?'Standing still':e<.25?'Gliding':e<.5?'Cruising':e<.82?'Fast':'Flat out';
+  draw(e);requestAnimationFrame(frame);
+}
+/* keeps the tempo following GPS while the page is not being drawn */
+setInterval(()=>{if(document.hidden){const n=performance.now();feed(n);S.speed+=(S.target-S.speed)*.6;last=n}},1000);
+const boot=d=>{if(d&&Number.isFinite(d.v)){$('v').value=d.v;S.v=d.v}compose();units();setMode(d?.mode==='demo'?'demo':'hand');S.speed=S.target;requestAnimationFrame(frame)};
+window.claude?.hot?.snapshot?.(()=>({v:S.v,mode:S.mode}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+}
+</script>
+</body></html>
